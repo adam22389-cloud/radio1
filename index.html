@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radio Hub — Live Streaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════ */
+:root {
+  --ink:        #1f2937;
+  --ink-soft:   rgba(31,41,55,.6);
+  --ink-faint:  rgba(31,41,55,.4);
+  --card-shadow:0 14px 30px -8px rgba(31,41,55,.12);
+
+  --syria:      #ff5f6d;
+  --belgium:    #ffb300;
+  --france:     #3b82f6;
+
+  --c1a:#ff6b6b; --c1b:#ffa45b;
+  --c2a:#ec4899; --c2b:#8b5cf6;
+  --c3a:#3b82f6; --c3b:#06b6d4;
+  --c4a:#f59e0b; --c4b:#ea580c;
+  --c5a:#10b981; --c5b:#0d9488;
+  --c6a:#8b5cf6; --c6b:#6366f1;
+
+  --r-card: 20px;
+  --r-btn:  999px;
+  --ease:   .3s cubic-bezier(.4,0,.2,1);
+  --f-display: 'Fredoka', sans-serif;
+  --f-body: 'Inter', sans-serif;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+body{
+  min-height:100vh;
+  font-family:var(--f-body);
+  color:var(--ink);
+  overflow-x:hidden;
+  padding-bottom:110px;
+  position:relative;
+  /* لون أساسي فاتح ونظيف */
+  background-color: #f3f6fa; 
+}
+
+/* ═══════════════════════════════════════════════
+   PREMIUM AURORA MESH BACKGROUND
+═══════════════════════════════════════════════ */
+.ambient-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* الطبقة اللونية الأولى: تدرجات الأزرق والوردي */
+.ambient-mesh::before {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: 
+    radial-gradient(circle at 30% 40%, rgba(139, 186, 255, 0.4) 0%, transparent 40%),
+    radial-gradient(circle at 70% 60%, rgba(255, 179, 217, 0.35) 0%, transparent 45%),
+    radial-gradient(circle at 20% 80%, rgba(167, 219, 255, 0.4) 0%, transparent 35%);
+  filter: blur(100px); /* تمويه ضخم لدمج الألوان كالزجاج */
+  animation: mesh-rotate 40s linear infinite;
+}
+
+/* الطبقة اللونية الثانية: تدعم الألوان الأولى وتتحرك بعكسها */
+.ambient-mesh::after {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: 
+    radial-gradient(circle at 60% 30%, rgba(255, 204, 230, 0.35) 0%, transparent 40%),
+    radial-gradient(circle at 40% 70%, rgba(189, 206, 255, 0.4) 0%, transparent 40%);
+  filter: blur(100px);
+  animation: mesh-rotate-reverse 50s linear infinite;
+}
+
+/* طبقة النويز (Grain) الفخمة لمنع المظهر البلاستيكي الرخيص */
+.ambient-noise {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.04; /* شفافية خفيفة جداً لكنها تصنع الفارق */
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+.page-content{position:relative;z-index:2;}
+
+/* ═══════════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════════ */
+.hdr{text-align:center;padding:52px 20px 20px;}
+
+.hdr-badge{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:.68rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  color:#fff;border-radius:999px;padding:7px 18px;margin-bottom:18px;
+  background:linear-gradient(90deg,var(--c1a),var(--c2a));
+  box-shadow:0 8px 20px -6px rgba(255,107,107,.5);
+}
+.hdr-badge__dot{width:6px;height:6px;border-radius:50%;background:#fff;animation:pulse-dot 2s infinite;}
+
+.hdr-logo{
+  font-family:var(--f-display);font-weight:700;
+  font-size:3rem;letter-spacing:-.5px;line-height:1;margin-bottom:12px;
+  background:linear-gradient(90deg,var(--c1a),var(--c2a) 30%,var(--c3a) 60%,var(--c5a) 85%,var(--c4a));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+
+.hdr-chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:26px;}
+.hdr-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:.68rem;font-weight:600;color:#fff;padding:6px 14px;border-radius:999px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+}
+.hdr-chip--syria{background:var(--syria);}
+.hdr-chip--belgium{background:var(--belgium);}
+.hdr-chip--france{background:var(--france);}
+
+.eq-hero{display:flex;justify-content:center;align-items:flex-end;gap:4px;height:44px;margin:0 auto 6px;max-width:280px;}
+.eq-bar{width:6px;border-radius:4px;background:linear-gradient(180deg,var(--barA),var(--barB));animation:eq-bounce 1s ease-in-out infinite;}
+
+/* ═══════════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════════ */
+.wrapper{max-width:1160px;margin:0 auto;padding:0 20px;}
+.section{margin-top:44px;}
+
+.section__head{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+.section__icon{
+  width:40px;height:40px;border-radius:14px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;
+  box-shadow: 0 6px 16px -4px rgba(0,0,0,0.15);
+}
+.section__icon--syria{background:var(--syria);}
+.section__icon--belgium{background:var(--belgium);}
+.section__icon--france{background:var(--france);}
+
+.section__title{font-family:var(--f-display);font-size:1.02rem;font-weight:600;}
+.section__title--syria{color:var(--syria);}
+.section__title--belgium{color:#d97706;}
+.section__title--france{color:var(--france);}
+.section__sub{font-size:.68rem;color:var(--ink-faint);margin-top:2px;}
+
+/* ═══════════════════════════════════════════════
+   GRID
+═══════════════════════════════════════════════ */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;}
+
+/* ═══════════════════════════════════════════════
+   CARD
+═══════════════════════════════════════════════ */
+.card{
+  border-radius:var(--r-card);
+  padding:18px 14px 14px;
+  cursor:pointer;position:relative;overflow:hidden;
+  color:#fff;
+  box-shadow:var(--card-shadow);
+  transition:transform var(--ease),box-shadow var(--ease);
+  user-select:none;
+}
+.card::after{
+  content:'';position:absolute;inset:0;background:rgba(255,255,255,0);
+  transition:background var(--ease);pointer-events:none;
+}
+.card:hover{
+  transform:translateY(-6px);
+  box-shadow:0 20px 40px -10px var(--glow,rgba(31,41,55,.2));
+}
+.card:hover::after{background:rgba(255,255,255,.08);}
+.card--active{
+  transform:translateY(-4px);
+  animation:card-pulse 2s ease-in-out infinite;
+}
+.card:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+
+.card__flag{position:absolute;top:12px;left:12px;font-size:13px;background:rgba(255,255,255,.28);width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+.card__name{font-family:var(--f-display);font-size:.85rem;font-weight:600;text-align:center;margin:8px 0 3px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card__country{font-size:.6rem;color:rgba(255,255,255,.85);text-align:center;margin-bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+.card__live{
+  display:none;
+  position:absolute;
+  top:12px;
+  right:12px;
+  font-size:.5rem;
+  font-weight:700;
+  letter-spacing:1.5px;
+  color:#fff;
+  background:rgba(0,0,0,.25);
+  padding:2px 8px;
+  border-radius:999px;
+  text-transform:uppercase;
+  white-space:nowrap;
+  animation:flash-live 1.8s ease-in-out infinite;
+}
+.card--active .card__live{display:block;}
+
+/* icon */
+.ico{
+  width:38px;height:38px;border-radius:50%;
+  background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.4);
+  display:flex;align-items:center;justify-content:center;
+  margin:0 auto;position:relative;
+  transition:transform .28s,background .28s;
+}
+.ico svg{width:16px;height:16px;color:#fff;}
+.ico__ring{position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(255,255,255,.7);opacity:0;transition:opacity .3s;}
+.card:hover .ico{transform:scale(1.08);}
+.card--active .ico{background:rgba(255,255,255,.9);animation:pulse-white 1.8s ease-in-out infinite;}
+.card--active .ico svg{color:var(--ink);}
+.card--active .ico__ring{opacity:1;animation:ring-pulse 1.8s ease-in-out infinite;}
+
+/* button */
+.btn{
+  width:100%;height:32px;border-radius:var(--r-btn);margin-top:12px;
+  border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.22);
+  color:#fff;font-family:var(--f-body);font-size:.7rem;font-weight:600;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;
+  transition:background var(--ease),color var(--ease);
+}
+.btn:hover{background:rgba(255,255,255,.35);}
+.btn--playing{background:#fff;color:var(--ink);border-color:#fff;}
+.btn--loading{color:rgba(255,255,255,.8);}
+
+/* volume */
+.vol{display:flex;align-items:center;gap:6px;margin-top:9px;height:14px;opacity:.4;transition:opacity var(--ease);}
+.card:hover .vol,.card--active .vol,.vol:focus-within{opacity:1;}
+.vol__icon{flex-shrink:0;width:11px;height:11px;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;background:none;border:none;padding:0;}
+.vol__icon svg{width:100%;height:100%;display:block;}
+.vol__track{flex:1;position:relative;height:10px;display:flex;align-items:center;cursor:pointer;}
+.vol__range{-webkit-appearance:none;appearance:none;width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.35);outline:none;margin:0;cursor:pointer;}
+.vol__range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:#fff;cursor:pointer;transition:transform .15s;box-shadow: 0 2px 5px rgba(0,0,0,0.2);}
+.vol__range::-webkit-slider-thumb:hover{transform:scale(1.25);}
+.vol__range::-moz-range-thumb{width:10px;height:10px;border-radius:50%;border:none;background:#fff;cursor:pointer;box-shadow: 0 2px 5px rgba(0,0,0,0.2);}
+.vol__range::-moz-range-track{height:3px;border-radius:3px;background:rgba(255,255,255,.35);}
+
+/* bars */
+.bars{display:flex;gap:2px;align-items:center;height:12px;}
+.bars span{width:2px;border-radius:1px;background:currentColor;animation:bounce-bar .85s ease-in-out infinite;}
+.bars span:nth-child(2){animation-delay:.12s;}
+.bars span:nth-child(3){animation-delay:.24s;}
+.bars span:nth-child(4){animation-delay:.12s;}
+
+/* ═══════════════════════════════════════════════
+   NOW PLAYING
+═══════════════════════════════════════════════ */
+#npbar{
+  position:fixed;left:50%;bottom:18px;transform:translate(-50%,140%);
+  display:flex;align-items:center;gap:14px;
+  padding:10px 12px 10px 18px;border-radius:999px;
+  color:#fff;box-shadow:0 16px 34px -8px var(--glow,rgba(31,41,55,.3));
+  transition:transform .38s cubic-bezier(.4,0,.2,1);
+  z-index:500;max-width:92vw;width:420px;
+}
+#npbar.show{transform:translate(-50%,0);}
+.np-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:#fff;animation:pulse-dot 1.8s infinite;}
+.np-info{flex:1;min-width:0;}
+.np-name{font-family:var(--f-display);font-size:.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.np-sub{font-size:.6rem;color:rgba(255,255,255,.9);margin-top:1px;}
+.np-bars{color:#fff;}
+.stop-btn{
+  flex-shrink:0;background:rgba(255,255,255,.25);
+  border:1px solid rgba(255,255,255,.5);border-radius:999px;
+  color:#fff;font-family:var(--f-body);
+  font-size:.68rem;font-weight:600;padding:8px 16px;cursor:pointer;
+  transition:all .18s;white-space:nowrap;
+}
+.stop-btn:hover{background:rgba(255,255,255,.4);}
+
+/* ═══════════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════════ */
+.footer{text-align:center;padding:44px 20px 0;font-size:.72rem;color:var(--ink-faint);}
+.footer__name{font-family:var(--f-display);font-weight:600;
+  background:linear-gradient(90deg,var(--c1a),var(--c2b),var(--c3a));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+
+/* ═══════════════════════════════════════════════
+   KEYFRAMES
+═══════════════════════════════════════════════ */
+/* Smooth, grand rotation for mesh */
+@keyframes mesh-rotate {
+  0%   { transform: rotate(0deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(1.05); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes mesh-rotate-reverse {
+  0%   { transform: rotate(360deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(1.1); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.4;transform:scale(.6);}}
+@keyframes eq-bounce{0%,100%{transform:scaleY(.3);}50%{transform:scaleY(1);}}
+@keyframes card-pulse{
+  0%,100%{box-shadow:0 16px 34px -8px var(--glow,rgba(31,41,55,.3));}
+  50%{box-shadow:0 24px 48px -6px var(--glow,rgba(31,41,55,.5));}
+}
+@keyframes pulse-white{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.5);}50%{box-shadow:0 0 0 8px rgba(255,255,255,0);}}
+@keyframes ring-pulse{0%,100%{opacity:.4;}50%{opacity:1;}}
+@keyframes bounce-bar{0%,100%{height:2px;opacity:.5;}50%{height:12px;opacity:1;}}
+@keyframes flash-live{0%,100%{opacity:1;}50%{opacity:.45;}}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;}
+}
+
+</style>
+</head>
+<body>
+
+<!-- Premium Ambient Background (Mesh + Noise) -->
+<div class="ambient-mesh"></div>
+<div class="ambient-noise"></div>
+
+<div class="page-content">
+
+  <header class="hdr">
+    <div class="hdr-badge"><span class="hdr-badge__dot"></span> Live Now</div>
+    <div class="hdr-logo">Radio Hub</div>
+    <div class="hdr-chips">
+      <span class="hdr-chip hdr-chip--syria">🇸🇾 Syria</span>
+      <span class="hdr-chip hdr-chip--belgium">🇧🇪 Belgium</span>
+      <span class="hdr-chip hdr-chip--france">🇫🇷 France</span>
+    </div>
+    <div class="eq-hero" id="eq-hero"></div>
+  </header>
+
+  <main class="wrapper">
+
+    <section class="section">
+      <div class="section__head">
+        <div class="section__icon section__icon--syria">🇸🇾</div>
+        <div><div class="section__title section__title--syria">Syria — TV &amp; Radio</div><div class="section__sub">Syria TV · Ninar FM · Sham FM · Radio Damascus · Arabesque FM · Rayan FM</div></div>
+      </div>
+      <div class="grid" id="grid-syria"></div>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <div class="section__icon section__icon--belgium">🎙</div>
+        <div><div class="section__title section__title--belgium">Belgium — VRT</div><div class="section__sub">Flemish · Dutch · icecast.vrtcdn.be</div></div>
+      </div>
+      <div class="grid" id="grid-vrt"></div>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <div class="section__icon section__icon--belgium">📡</div>
+        <div><div class="section__title section__title--belgium">Belgium — RTBF</div><div class="section__sub">Wallonia · French · radio.rtbf.be</div></div>
+      </div>
+      <div class="grid" id="grid-rtbf"></div>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <div class="section__icon section__icon--france">🇫🇷</div>
+        <div><div class="section__title section__title--france">France — Radio France</div><div class="section__sub">Official · icecast.radiofrance.fr</div></div>
+      </div>
+      <div class="grid" id="grid-fr"></div>
+    </section>
+
+    <footer class="footer">Made with ♥ by <span class="footer__name">Nour</span></footer>
+
+  </main>
+</div>
+
+<div id="npbar" role="status" aria-live="polite">
+  <div class="np-dot"></div>
+  <div class="np-info">
+    <div class="np-name" id="np-name">—</div>
+    <div class="np-sub"  id="np-sub">Live Radio</div>
+  </div>
+  <div class="bars np-bars"><span></span><span></span><span></span><span></span></div>
+  <button class="stop-btn" id="stop-btn">Stop</button>
+</div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════
+   HERO EQUALIZER
+═══════════════════════════════════════════════ */
+(function buildEq() {
+  const wrap = document.getElementById('eq-hero');
+  const pairs = [['#ff6b6b','#ffa45b'],['#ec4899','#8b5cf6'],['#3b82f6','#06b6d4'],['#f59e0b','#ea580c'],['#10b981','#0d9488'],['#8b5cf6','#6366f1']];
+  for (let i = 0; i < 22; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'eq-bar';
+    const [a, b] = pairs[i % pairs.length];
+    bar.style.setProperty('--barA', a);
+    bar.style.setProperty('--barB', b);
+    bar.style.height = (18 + Math.random() * 26) + 'px';
+    bar.style.animationDuration = (.6 + Math.random() * .8) + 's';
+    bar.style.animationDelay = (Math.random() * .6) + 's';
+    wrap.appendChild(bar);
+  }
+})();
+
+/* ═══════════════════════════════════════════════
+   ICONS
+═══════════════════════════════════════════════ */
+const ICONS = {
+  volOn:  '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 6.2v3.6c0 .4.3.7.7.7h2l3.4 2.9c.4.4 1.1.1 1.1-.5V3.1c0-.6-.7-.9-1.1-.5L4.2 5.5h-2c-.4 0-.7.3-.7.7Z" fill="currentColor"/><path d="M10.6 5.4c.7.7 1.1 1.6 1.1 2.6s-.4 1.9-1.1 2.6M12.6 3.4c1.3 1.3 2 3 2 4.6s-.7 3.3-2 4.6" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>',
+  volOff: '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 6.2v3.6c0 .4.3.7.7.7h2l3.4 2.9c.4.4 1.1.1 1.1-.5V3.1c0-.6-.7-.9-1.1-.5L4.2 5.5h-2c-.4 0-.7.3-.7.7Z" fill="currentColor"/><path d="M10.8 6.2l3.2 3.2M14 6.2l-3.2 3.2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>',
+  wave: '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 8h1.5l1.5-4 2 8 2-8 2 8 1.5-4H15" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+
+/* ═══════════════════════════════════════════════
+   COLOR PALETTE
+═══════════════════════════════════════════════ */
+const PALETTE = [
+  ['#ff6b6b','#ffa45b'],
+  ['#ec4899','#8b5cf6'],
+  ['#3b82f6','#06b6d4'],
+  ['#f59e0b','#ea580c'],
+  ['#10b981','#0d9488'],
+  ['#8b5cf6','#6366f1'],
+];
+
+/* ═══════════════════════════════════════════════
+   PLAYER MODULE
+═══════════════════════════════════════════════ */
+const Player = (() => {
+  let activeAudio = null, activeCard = null, activeHls = null, activeSt = null;
+
+  const npbar  = document.getElementById('npbar');
+  const npName = document.getElementById('np-name');
+  const npSub  = document.getElementById('np-sub');
+
+  function _cleanup() {
+    if (activeHls)   { activeHls.destroy(); activeHls = null; }
+    if (activeAudio) { activeAudio.pause(); activeAudio.src = ''; activeAudio = null; }
+    if (activeCard)  { activeCard.classList.remove('card--active'); _idle(activeCard); }
+    activeCard = activeSt = null;
+    npbar.classList.remove('show');
+  }
+
+  function _idle(card) {
+    const btn = card.querySelector('.btn');
+    if (btn) { btn.className = 'btn'; btn.innerHTML = 'Play'; }
+  }
+
+  function _connecting(card) {
+    const btn = card.querySelector('.btn');
+    if (btn) {
+      btn.className = 'btn btn--loading';
+      btn.innerHTML = '<span style="display:inline-block;animation:spin .6s linear infinite;font-size:12px;">&#8635;</span> Connecting…';
+    }
+  }
+
+  function _playing(card, st) {
+    const btn = card.querySelector('.btn');
+    if (btn) { btn.className = 'btn btn--playing'; btn.innerHTML = '<div class="bars" style="color:inherit"><span></span><span></span><span></span><span></span></div>'; }
+    npName.textContent = st.name;
+    npSub.textContent  = st.country;
+    npbar.style.background = `linear-gradient(90deg, ${st.colors[0]}, ${st.colors[1]})`;
+    npbar.style.setProperty('--glow', st.colors[0] + '88');
+    npbar.classList.add('show');
+  }
+
+  function _error(card) {
+    _idle(card);
+    card.classList.remove('card--active');
+    activeCard = activeSt = null;
+  }
+
+  function _cardVolume(card) {
+    const range = card.querySelector('.vol__range');
+    return range ? Number(range.value) / 100 : 1;
+  }
+
+  function _tryUrls(urls, idx, card, st) {
+    if (idx >= urls.length) { _error(card); return; }
+    _connecting(card);
+    const url  = urls[idx];
+    const next = () => { if (activeCard === card) _tryUrls(urls, idx+1, card, st); };
+    url.includes('.m3u8') ? HlsLoader.load(() => _hls(url, next, card, st)) : _mp3(url, next, card, st);
+  }
+
+  function _mp3(url, next, card, st) {
+    const audio = new Audio();
+    audio.volume = _cardVolume(card);
+    activeAudio  = audio;
+    let started  = false;
+    const fail   = () => { if (activeAudio !== audio || started) return; audio.pause(); audio.src = ''; next(); };
+    audio.addEventListener('playing', () => { if (activeAudio !== audio) return; started = true; _playing(card, st); });
+    audio.addEventListener('error',   fail);
+    audio.addEventListener('stalled', () => setTimeout(fail, 7000));
+    setTimeout(() => { if (!started) fail(); }, 13000);
+    audio.src = url; audio.play().catch(fail);
+  }
+
+  function _hls(url, next, card, st) {
+    if (typeof Hls === 'undefined' || !Hls.isSupported()) { _mp3(url, next, card, st); return; }
+    const audio = new Audio();
+    audio.volume = _cardVolume(card);
+    const hls   = new Hls({ enableWorker: false, lowLatencyMode: true });
+    activeAudio  = audio; activeHls = hls;
+    let started  = false;
+    const fail   = () => {
+      if (activeAudio !== audio || started) return;
+      hls.destroy(); if (activeHls === hls) activeHls = null;
+      audio.pause(); audio.src = ''; next();
+    };
+    hls.loadSource(url); hls.attachMedia(audio);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => audio.play().catch(fail));
+    hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) fail(); });
+    audio.addEventListener('playing', () => { if (activeAudio !== audio) return; started = true; _playing(card, st); });
+    setTimeout(() => { if (!started) fail(); }, 15000);
+  }
+
+  return {
+    toggle(st, card) {
+      if (activeSt === st) { _cleanup(); return; }
+      _cleanup();
+      activeSt = st; activeCard = card;
+      card.classList.add('card--active');
+      _tryUrls(st.urls, 0, card, st);
+    },
+    setVolume(card, v) {
+      if (activeCard === card && activeAudio) activeAudio.volume = v;
+    },
+    stop: _cleanup,
+  };
+})();
+
+document.getElementById('stop-btn').addEventListener('click', () => Player.stop());
+
+/* ═══════════════════════════════════════════════
+   STATION DATA
+═══════════════════════════════════════════════ */
+const STATIONS = {
+  'grid-vrt': [
+    { name:'Radio 1',        country:'Belgium · Dutch',     flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/radio1-high.mp3',       'https://icecast.vrtcdn.be/radio1.aac'] },
+    { name:'Radio 2',        country:'Belgium · Dutch',     flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/ra2ant-high.mp3',        'https://icecast.vrtcdn.be/ra2ovl-high.mp3'] },
+    { name:'Studio Brussel', country:'Belgium · Dutch',     flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/stubru-high.mp3',        'https://icecast.vrtcdn.be/stubru.aac'] },
+    { name:'MNM',            country:'Belgium · Dutch',     flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/mnm-high.mp3',           'https://icecast.vrtcdn.be/mnm.aac'] },
+    { name:'MNM Hits',       country:'Belgium · Dutch',     flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/mnm_hits-high.mp3',      'https://icecast.vrtcdn.be/mnm_hits.aac'] },
+    { name:'Klara',          country:'Belgium · Classical', flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/klara-high.mp3',         'https://icecast.vrtcdn.be/klara.aac'] },
+    { name:'Klara Continuo', country:'Belgium · Classical', flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/klaracontinuo-high.mp3', 'https://icecast.vrtcdn.be/klaracontinuo.aac'] },
+    { name:'Sporza',         country:'Belgium · Sports',    flag:'🇧🇪', urls:['https://icecast.vrtcdn.be/sporza-high.mp3',        'https://icecast.vrtcdn.be/vrtnws-high.mp3'] },
+  ],
+  'grid-rtbf': [
+    { name:'La Première',  country:'Belgium · French',    flag:'🇧🇪', urls:['https://radio.rtbf.be/lapremiere/mp3-160/me','https://radio.rtbf.be/lapremiere/mp3-128/me','http://radio.rtbf.be/lapremiere/mp3-160/me'] },
+    { name:'Classic 21',   country:'Belgium · French',    flag:'🇧🇪', urls:['https://radio.rtbf.be/c21/mp3-160/me','https://radio.rtbf.be/c21/mp3-128/me','http://radio.rtbf.be/c21/mp3-160/me'] },
+    { name:'Musiq3',       country:'Belgium · Classical', flag:'🇧🇪', urls:['https://radio.rtbf.be/musiq3/mp3-320/me','https://radio.rtbf.be/musiq3/mp3-160/me','http://radio.rtbf.be/musiq3/mp3-320/me'] },
+    { name:'VivaCité Bxl', country:'Belgium · French',    flag:'🇧🇪', urls:['https://radio.rtbf.be/viva-bxl/mp3-160/me','https://radio.rtbf.be/viva-bxl/mp3-128/me','http://radio.rtbf.be/viva-bxl/mp3-160/me'] },
+    { name:'Tipik Radio',  country:'Belgium · French',    flag:'🇧🇪', urls:['https://radio.rtbf.be/tipik/mp3-160/me','https://radio.rtbf.be/tipik/mp3-128/me','http://radio.rtbf.be/tipik/mp3-160/me'] },
+  ],
+  'grid-fr': [
+    { name:'France Inter',   country:'France · General',   flag:'🇫🇷', urls:['https://icecast.radiofrance.fr/franceinter-midfi.mp3'] },
+    { name:'France Info',    country:'France · News',      flag:'🇫🇷', urls:['https://icecast.radiofrance.fr/franceinfo-midfi.mp3'] },
+    { name:'France Musique', country:'France · Classical',  flag:'🇫🇷', urls:['https://icecast.radiofrance.fr/francemusique-midfi.mp3'] },
+    { name:'France Culture', country:'France · Culture',    flag:'🇫🇷', urls:['https://icecast.radiofrance.fr/franceculture-midfi.mp3'] },
+    { name:'FIP',            country:'France · Eclectic',   flag:'🇫🇷', urls:['https://icecast.radiofrance.fr/fip-midfi.mp3'] },
+    { name:'FIP Rock',       country:'France · Rock',       flag:'🇫🇷', urls:['https://icecast.radiofrance.fr/fiprock-midfi.mp3'] },
+    { name:'FIP Jazz',       country:'France · Jazz',       flag:'🇫🇷', urls:['https://icecast.radiofrance.fr/fipjazz-midfi.mp3'] },
+  ],
+  'grid-syria': [
+    { name:'Syria TV',       country:'Syria · Al-Souriya',       flag:'🇸🇾', urls:['https://live.kwikmotion.com/syriatvlive/syriatv.smil/playlist_dvr.m3u8','https://svs.itworkscdn.net/syriatvlive/syriatv.smil/playlist_dvr.m3u8'] },
+    { name:'Ninar FM',       country:'Syria · Youth Music',      flag:'🇸🇾', urls:['https://radio.garden/api/ara/content/listen/e5fZMbwq/channel.mp3','https://ninarfm.grtvstream.com:8896/stream','http://ninarfm.grtvstream.com:8896/stream'] },
+    { name:'Sham FM',        country:'Syria · Music & News',     flag:'🇸🇾', urls:['https://radio.garden/api/ara/content/listen/lOZehja3/channel.mp3','https://radioshamfm.grtvstream.com:8400/stream','http://radioshamfm.grtvstream.com:8400/stream'] },
+    { name:'Radio Damascus', country:'Syria · Official · 95 FM', flag:'🇸🇾', urls:['https://radio.garden/api/ara/content/listen/sDYOQRCy/channel.mp3','https://radiodamascus.ortas.live/RDimshq/RDimshqAudioLive/playlist.m3u8'] },
+    { name:'Arabesque FM',   country:'Syria · World Music · 102.3 FM', flag:'🇸🇾', urls:['https://radio.garden/api/ara/content/listen/qdvBA5aE/channel.mp3','https://c.fm.sy/arabesque'] },
+    { name:'Rayan FM',       country:'Syria · Sweida · Variety', flag:'🇸🇾', urls:['https://radio.garden/api/ara/content/listen/Ot6m1nA3/channel.mp3','https://c.fm.sy/rayan'] },
+  ],
+};
+
+/* Assign colors */
+(function assignColors() {
+  let i = 0;
+  for (const stations of Object.values(STATIONS)) {
+    for (const st of stations) {
+      st.colors = PALETTE[i % PALETTE.length];
+      i++;
+    }
+  }
+})();
+
+/* ═══════════════════════════════════════════════
+   HLS LOADER
+═══════════════════════════════════════════════ */
+const HlsLoader = (() => {
+  let loaded = false;
+  const queue = [];
+  return {
+    load(callback) {
+      if (loaded) { callback(); return; }
+      queue.push(callback);
+      if (queue.length > 1) return;
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.7/hls.min.js';
+      s.onload = () => { loaded = true; queue.forEach(fn => fn()); queue.length = 0; };
+      document.head.appendChild(s);
+    }
+  };
+})();
+
+/* ═══════════════════════════════════════════════
+   RENDER
+═══════════════════════════════════════════════ */
+function createCard(st) {
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.tabIndex = 0;
+  card.style.background = `linear-gradient(135deg, ${st.colors[0]}, ${st.colors[1]})`;
+  card.style.setProperty('--glow', st.colors[0] + '55');
+  card.innerHTML = `
+    <div class="card__flag">${st.flag}</div>
+    <div class="ico">
+      <div class="ico__ring"></div>
+      ${ICONS.wave}
+    </div>
+    <div class="card__name" title="${st.name}">${st.name}</div>
+    <div class="card__country">${st.country}</div>
+    <button class="btn">Play</button>
+    <div class="vol">
+      <button class="vol__icon" type="button" aria-label="Mute">${ICONS.volOn}</button>
+      <div class="vol__track">
+        <input class="vol__range" type="range" min="0" max="100" value="100" step="1" aria-label="Volume">
+      </div>
+    </div>
+    <div class="card__live">● Live</div>`;
+
+  card.querySelector('.btn').addEventListener('click', e => { e.stopPropagation(); Player.toggle(st, card); });
+  card.addEventListener('click', () => Player.toggle(st, card));
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Player.toggle(st, card); } });
+
+  const volWrap  = card.querySelector('.vol');
+  const volIcon  = card.querySelector('.vol__icon');
+  const volRange = card.querySelector('.vol__range');
+  let lastVolume = 1;
+
+  volWrap.addEventListener('click', e => e.stopPropagation());
+  volRange.addEventListener('input', e => {
+    e.stopPropagation();
+    const v = Number(e.target.value) / 100;
+    Player.setVolume(card, v);
+    lastVolume = v > 0 ? v : lastVolume;
+    volIcon.innerHTML = v === 0 ? ICONS.volOff : ICONS.volOn;
+  });
+  volIcon.addEventListener('click', e => {
+    e.stopPropagation();
+    const isMuted = Number(volRange.value) === 0;
+    const next = isMuted ? Math.round(lastVolume * 100) || 100 : 0;
+    if (!isMuted) lastVolume = Number(volRange.value) / 100;
+    volRange.value = next;
+    Player.setVolume(card, next / 100);
+    volIcon.innerHTML = next === 0 ? ICONS.volOff : ICONS.volOn;
+  });
+
+  return card;
+}
+
+(function render() {
+  for (const [gridId, stations] of Object.entries(STATIONS)) {
+    const grid = document.getElementById(gridId);
+    if (!grid) continue;
+    stations.forEach(st => grid.appendChild(createCard(st)));
+  }
+})();
+</script>
+</body>
+</html>
